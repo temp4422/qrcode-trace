@@ -1,75 +1,80 @@
-import fs from 'node:fs'
-import url from 'node:url'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import QRCode from 'qrcode'
-import { mongoDbClient } from '../server.js'
+import { dataCollection } from '../db.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-const host = process.env.HOST || 'http://localhost:3000'
+const VIEWS_DIR = path.join(__dirname, '../views')
+const SCHEME_RE = /^[a-zA-Z][a-zA-Z\d+\-.]*:/
 
-// Use HashMap if mongodb not available
-// const map = new Map()
+/**
+ * Validate and normalize an HTTP/HTTPS URL, prepending `http://` when no scheme is present.
+ * Returns `null` for empty inputs, malformed URLs, or non-HTTP(S) schemes.
+ */
+export function normalizeHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
 
-function generateUrl(req) {
-  const targetUrl = url.parse(req.url).query.slice(4)
-  const timestampId = Number(new Date().getTime())
-
-  insertInMongodb(timestampId, targetUrl, req)
-  // map.set(timestampId, targetUrl) // Use HashMap if mongodb not available
-
-  if (!fs.existsSync('./generated/')) fs.mkdirSync('./generated/', { recursive: true })
-  QRCode.toFile('./generated/qrcode.png', `${host}/trace?url=${timestampId}`)
-  const qrcodeTraceUrl = `${host}/trace?url=${timestampId}`
-  return qrcodeTraceUrl
+  const withScheme = SCHEME_RE.test(trimmed) ? trimmed : `http://${trimmed}`
+  try {
+    const parsed = new URL(withScheme)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null
+    }
+    return parsed.href
+  } catch {
+    return null
+  }
 }
-// Insert data into database
-async function insertInMongodb(timestampId, targetUrl, req) {
-  const data = {
+
+/**
+ * Store a target URL in MongoDB and return its trace URL plus an in-memory PNG data URL.
+ * Returns `null` if the target URL is invalid.
+ */
+export async function generateUrl(rawTargetUrl, req) {
+  const targetUrl = normalizeHttpUrl(rawTargetUrl)
+  if (!targetUrl) return null
+
+  const timestampId = Date.now()
+  const host = process.env.HOST || 'http://localhost:3000'
+
+  await dataCollection.insertOne({
     createdOn: new Date(),
-    timestampId: timestampId,
-    targetUrl: targetUrl,
-    userData: { requestIP: req.socket.remoteAddress, requestHeaders: req.headers },
-  }
+    timestampId,
+    targetUrl,
+    userData: {
+      requestIP: req.socket.remoteAddress,
+      requestHeaders: req.headers,
+    },
+  })
 
-  await mongoDbClient.connect()
-
-  const insertedObj = await mongoDbClient
-    .db('qrcode-trace-db')
-    .collection('data-collection')
-    .insertOne(data)
-  // console.log(insertedObj)
+  const traceUrl = `${host}/trace?url=${timestampId}`
+  const qrDataUrl = await QRCode.toDataURL(traceUrl)
+  return { traceUrl, qrDataUrl }
 }
 
-async function traceUrl(targetTimestamp) {
-  let redirectUrl = await readFromMongodb(targetTimestamp)
-  // let redirectUrl = map.get(Number(targetTimestamp))
-
-  if (!redirectUrl) {
-    return fs.readFileSync(path.join(__dirname, '../views/not-found.html'), 'utf-8')
+/**
+ * Look up a trace ID in MongoDB and render either the redirect page or the 404 page.
+ */
+export async function traceUrl(rawTimestamp) {
+  const id = Number(rawTimestamp)
+  if (!rawTimestamp || !Number.isFinite(id)) {
+    const html = await fs.readFile(path.join(VIEWS_DIR, 'not-found.html'), 'utf-8')
+    return { found: false, html }
   }
 
-  if (!redirectUrl.match(/^http.*/)) {
-    redirectUrl = `http://${redirectUrl}`
+  const doc = await dataCollection.findOne({ timestampId: id })
+  const safeUrl = normalizeHttpUrl(doc?.targetUrl)
+  if (!safeUrl) {
+    const html = await fs.readFile(path.join(VIEWS_DIR, 'not-found.html'), 'utf-8')
+    return { found: false, html }
   }
 
-  const tracePage = fs.readFileSync(path.join(__dirname, '../views/trace.html'), 'utf-8')
-  const tracePageWithRedirect = tracePage.replace('targetUrl', redirectUrl)
-  return tracePageWithRedirect
+  const tracePage = await fs.readFile(path.join(VIEWS_DIR, 'trace.html'), 'utf-8')
+  const serializedUrl = JSON.stringify(safeUrl).replace(/</g, '\\u003c')
+  const html = tracePage.replace("'__TARGET_URL__'", () => serializedUrl)
+  return { found: true, html }
 }
-// Read data from database
-async function readFromMongodb(targetTimestamp) {
-  await mongoDbClient.connect()
-
-  const data = await mongoDbClient
-    .db('qrcode-trace-db')
-    .collection('data-collection')
-    .findOne({ timestampId: Number(targetTimestamp) })
-
-  const readObj = JSON.stringify(data, null, 2) // pretty print
-  // console.log(readObj)
-  return data ? data.targetUrl : null
-}
-
-export { generateUrl, traceUrl }

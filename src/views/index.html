@@ -53,9 +53,9 @@
   </head>
   <body>
     <h1>QRcode Trace</h1>
-    <form action="javascript:handleSubmitUrl()">
+    <form id="generate-form">
       <label for="url">Input URL:</label>
-      <input name="url" class="input-url" placeholder="http://google.com" required />
+      <input id="url" name="url" class="input-url" placeholder="http://google.com" required />
       <input class="submit-button" type="submit" name="button" value="Submit" />
     </form>
 
@@ -66,31 +66,49 @@
       <div class="loader"></div>
     </div>
 
-    <a class="get-qrcode-link" href="/get" download="qrcode.png">
-      <button class="get-qrcode-button" disabled>Get QR code</button></a
+    <a class="get-qrcode-link" download="qrcode.png">
+      <button class="get-qrcode-button" type="button" disabled>Get QR code</button></a
     >
 
     <script>
-      async function handleSubmitUrl() {
-        const loader = document.querySelector('.loader')
+      const form = document.querySelector('#generate-form')
+      const input = document.querySelector('.input-url')
+      const outputUrl = document.querySelector('.output-url')
+      const loader = document.querySelector('.loader')
+      const getQrcodeLink = document.querySelector('.get-qrcode-link')
+      const getQrcodeButton = document.querySelector('.get-qrcode-button')
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
         loader.style.display = 'block'
+        outputUrl.style.display = 'none'
+        getQrcodeButton.disabled = true
 
-        await generateUrl()
+        try {
+          const response = await fetch(`/generate?url=${encodeURIComponent(input.value)}`)
+          if (!response.ok) {
+            const message = await response.text()
+            outputUrl.textContent = message || 'Failed to generate QR code'
+            return
+          }
 
-        const outputUrl = document.querySelector('.output-url')
-        outputUrl.style.display = 'block'
-        loader.style.display = 'none'
-        const getQrcodeButton = document.querySelector('.get-qrcode-button')
-        getQrcodeButton.disabled = false
-      }
+          const { traceUrl, qrDataUrl } = await response.json()
+          const link = document.createElement('a')
+          link.href = traceUrl
+          link.target = '_blank'
+          link.rel = 'noopener noreferrer'
+          link.textContent = traceUrl
+          outputUrl.replaceChildren(link)
 
-      async function generateUrl() {
-        const input = document.querySelector('.input-url')
-        const response = await fetch(`/generate?url=${input.value}`)
-        const qrcodeTraceUrl = await response.text()
-        const outputUrl = document.querySelector('.output-url')
-        outputUrl.innerHTML = `<a href="${qrcodeTraceUrl}" target="_blank">${qrcodeTraceUrl}</a>`
-      }
+          getQrcodeLink.href = qrDataUrl
+          getQrcodeButton.disabled = false
+        } catch {
+          outputUrl.textContent = 'Request failed. Please try again.'
+        } finally {
+          loader.style.display = 'none'
+          outputUrl.style.display = 'block'
+        }
+      })
     </script>
   </body>
 </html>

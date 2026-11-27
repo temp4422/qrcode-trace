@@ -15,12 +15,11 @@
   },
   "packageManager": "npm@12.2.3",
   "scripts": {
-    "dev": "dotenvx run -f .env.production -- nodemon ./src/server.js",
+    "dev": "HOST=http://localhost:3000 dotenvx run --strict -f .env.production -- node --watch ./src/server.js",
     "//prebuild": "npm run lint && npm run format",
-    "build": "node ./build.js",
-    "start": "dotenvx run -f .env.production -- node ./dist/server.js",
-    "dev:docker": "docker compose -f docker-compose.dev.yaml up --build --watch",
-    "start:docker": "docker compose up -d --build",
+    "start": "dotenvx run --strict -f .env.production -- node ./src/server.js",
+    "dev:docker": "docker compose --env-file .env.keys -f docker-compose.dev.yaml up --build --watch --force-recreate",
+    "start:docker": "docker compose --env-file .env.keys up --detach --build --force-recreate",
     "//lint": "echo lint",
     "//format": "npx prettier --write src/",
     "//test": "echo \"Error: no test specified\" && exit 1",
@@ -31,9 +30,6 @@
     "@dotenvx/dotenvx": "^2.38.2",
     "mongodb": "^7.9.1",
     "qrcode": "^1.5.4"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
   },
   "homepage": "https://github.com/temp4422/qrcode-trace#readme",
   "repository": {
