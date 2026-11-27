@@ -1,6 +1,6 @@
 {
   "name": "qrcode-trace",
-  "version": "1.0.1",
+  "version": "1.1.1",
   "description": "Generate and track QR codes",
   "keywords": [
     "QR code"
@@ -10,17 +10,17 @@
   "type": "module",
   "main": "src/server.js",
   "engines": {
-    "npm": "^11",
-    "node": "^24"
+    "npm": "^12",
+    "node": "^26"
   },
-  "packageManager": "npm@12.2.1",
+  "packageManager": "npm@12.2.3",
   "scripts": {
     "dev": "dotenvx run -f .env.production -- nodemon ./src/server.js",
     "//prebuild": "npm run lint && npm run format",
     "build": "node ./build.js",
     "start": "dotenvx run -f .env.production -- node ./dist/server.js",
-    "docker:dev": "docker compose -f docker-compose.dev.yaml up --build --watch",
-    "docker:prod": "docker compose up -d --build",
+    "dev:docker": "docker compose -f docker-compose.dev.yaml up --build --watch",
+    "start:docker": "docker compose up -d --build",
     "//lint": "echo lint",
     "//format": "npx prettier --write src/",
     "//test": "echo \"Error: no test specified\" && exit 1",
@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
-    "mongodb": "^7.7.0",
+    "mongodb": "^7.9.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
