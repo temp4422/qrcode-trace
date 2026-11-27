@@ -67,7 +67,8 @@ export function getRequestOrigin(req) {
 }
 
 /**
- * Store a target URL in MongoDB and return its trace URL plus an in-memory PNG data URL.
+ * Store a target URL in MongoDB and return both its trace URL + QR PNG data URL
+ * and its straight target URL + QR PNG data URL.
  * Returns `null` if the target URL is invalid.
  */
 export async function generateUrl(rawTargetUrl, req) {
@@ -88,8 +89,11 @@ export async function generateUrl(rawTargetUrl, req) {
   })
 
   const traceUrl = `${host}/trace?url=${timestampId}`
-  const qrDataUrl = await QRCode.toDataURL(traceUrl)
-  return { traceUrl, qrDataUrl }
+  const [qrDataUrl, straightQrDataUrl] = await Promise.all([
+    QRCode.toDataURL(traceUrl),
+    QRCode.toDataURL(targetUrl),
+  ])
+  return { traceUrl, qrDataUrl, straightUrl: targetUrl, straightQrDataUrl }
 }
 
 /**

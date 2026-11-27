@@ -59,30 +59,69 @@
       <input class="submit-button" type="submit" name="button" value="Submit" />
     </form>
 
+    <h2>Straight Download</h2>
+    <p>Straight URL:</p>
+    <div class="output-box">
+      <div class="output-url" id="straight-output-url"></div>
+      <div class="loader" id="straight-loader"></div>
+    </div>
+
+    <a class="get-qrcode-link" id="straight-qrcode-link" download="qrcode-straight.png">
+      <button class="get-qrcode-button" id="straight-qrcode-button" type="button" disabled>
+        Get QR code
+      </button></a
+    >
+
     <h2>Trace and Download</h2>
     <p>Trace URL:</p>
     <div class="output-box">
-      <div class="output-url"></div>
-      <div class="loader"></div>
+      <div class="output-url" id="trace-output-url"></div>
+      <div class="loader" id="trace-loader"></div>
     </div>
 
-    <a class="get-qrcode-link" download="qrcode.png">
-      <button class="get-qrcode-button" type="button" disabled>Get QR code</button></a
+    <a class="get-qrcode-link" id="trace-qrcode-link" download="qrcode.png">
+      <button class="get-qrcode-button" id="trace-qrcode-button" type="button" disabled>
+        Get QR code
+      </button></a
     >
 
     <script>
       const form = document.querySelector('#generate-form')
       const input = document.querySelector('.input-url')
-      const outputUrl = document.querySelector('.output-url')
-      const loader = document.querySelector('.loader')
-      const getQrcodeLink = document.querySelector('.get-qrcode-link')
-      const getQrcodeButton = document.querySelector('.get-qrcode-button')
+      const traceSection = {
+        outputUrl: document.querySelector('#trace-output-url'),
+        loader: document.querySelector('#trace-loader'),
+        qrcodeLink: document.querySelector('#trace-qrcode-link'),
+        qrcodeButton: document.querySelector('#trace-qrcode-button'),
+      }
+      const straightSection = {
+        outputUrl: document.querySelector('#straight-output-url'),
+        loader: document.querySelector('#straight-loader'),
+        qrcodeLink: document.querySelector('#straight-qrcode-link'),
+        qrcodeButton: document.querySelector('#straight-qrcode-button'),
+      }
+      const sections = [traceSection, straightSection]
+
+      function renderSectionResult(section, url, qrDataUrl) {
+        const link = document.createElement('a')
+        link.href = url
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.textContent = url
+        section.outputUrl.replaceChildren(link)
+
+        section.qrcodeLink.href = qrDataUrl
+        section.qrcodeButton.disabled = false
+      }
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault()
-        loader.style.display = 'block'
-        outputUrl.style.display = 'none'
-        getQrcodeButton.disabled = true
+        for (const section of sections) {
+          section.loader.style.display = 'block'
+          section.outputUrl.style.display = 'none'
+          section.qrcodeButton.disabled = true
+          section.qrcodeLink.removeAttribute('href')
+        }
 
         try {
           const response = await fetch(`/generate?url=${encodeURIComponent(input.value)}`, {
@@ -90,25 +129,24 @@
           })
           if (!response.ok) {
             const message = await response.text()
-            outputUrl.textContent = message || 'Failed to generate QR code'
+            for (const section of sections) {
+              section.outputUrl.textContent = message || 'Failed to generate QR code'
+            }
             return
           }
 
-          const { traceUrl, qrDataUrl } = await response.json()
-          const link = document.createElement('a')
-          link.href = traceUrl
-          link.target = '_blank'
-          link.rel = 'noopener noreferrer'
-          link.textContent = traceUrl
-          outputUrl.replaceChildren(link)
-
-          getQrcodeLink.href = qrDataUrl
-          getQrcodeButton.disabled = false
+          const { traceUrl, qrDataUrl, straightUrl, straightQrDataUrl } = await response.json()
+          renderSectionResult(traceSection, traceUrl, qrDataUrl)
+          renderSectionResult(straightSection, straightUrl, straightQrDataUrl)
         } catch {
-          outputUrl.textContent = 'Request failed. Please try again.'
+          for (const section of sections) {
+            section.outputUrl.textContent = 'Request failed. Please try again.'
+          }
         } finally {
-          loader.style.display = 'none'
-          outputUrl.style.display = 'block'
+          for (const section of sections) {
+            section.loader.style.display = 'none'
+            section.outputUrl.style.display = 'block'
+          }
         }
       })
     </script>
