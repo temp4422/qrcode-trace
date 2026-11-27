@@ -23,6 +23,11 @@ export async function handleRequest(req, res) {
         await sendView(res, 200, 'index.html')
         break
       case '/generate': {
+        if (req.method !== 'POST') {
+          res.writeHead(405, { Allow: 'POST', 'Content-Type': 'text/plain' })
+          res.end('Method Not Allowed')
+          return
+        }
         const rawUrl = reqUrl.searchParams.get('url')
         const result = await generateUrl(rawUrl, req)
         if (!result) {

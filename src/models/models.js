@@ -31,6 +31,42 @@ export function normalizeHttpUrl(rawUrl) {
 }
 
 /**
+ * Resolve the public origin (`scheme://host[:port]`) for generated trace URLs from request headers,
+ * falling back to `process.env.HOST` or `http://localhost:3000`.
+ */
+export function getRequestOrigin(req) {
+  const originHeader = req.headers?.origin
+  if (typeof originHeader === 'string' && originHeader.trim()) {
+    try {
+      const parsed = new URL(originHeader.trim())
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin
+      }
+    } catch {
+      // Fall through to forwarded / Host headers
+    }
+  }
+
+  const forwardedHost = req.headers?.['x-forwarded-host']
+  const rawHost = typeof forwardedHost === 'string' && forwardedHost.trim()
+    ? forwardedHost.split(',')[0].trim()
+    : req.headers?.host
+  if (typeof rawHost === 'string' && rawHost.trim()) {
+    const rawProto = req.headers?.['x-forwarded-proto']
+    const proto = typeof rawProto === 'string' && rawProto.split(',')[0].trim() === 'https'
+      ? 'https'
+      : 'http'
+    try {
+      return new URL(`${proto}://${rawHost.trim()}`).origin
+    } catch {
+      // Fall through to env fallback
+    }
+  }
+
+  return process.env.HOST || 'http://localhost:3000'
+}
+
+/**
  * Store a target URL in MongoDB and return its trace URL plus an in-memory PNG data URL.
  * Returns `null` if the target URL is invalid.
  */
@@ -39,7 +75,7 @@ export async function generateUrl(rawTargetUrl, req) {
   if (!targetUrl) return null
 
   const timestampId = Date.now()
-  const host = process.env.HOST || 'http://localhost:3000'
+  const host = getRequestOrigin(req)
 
   await dataCollection.insertOne({
     createdOn: new Date(),

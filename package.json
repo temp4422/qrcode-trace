@@ -15,7 +15,7 @@
   },
   "packageManager": "npm@12.2.3",
   "scripts": {
-    "dev": "HOST=http://localhost:3000 dotenvx run --strict -f .env.production -- node --watch ./src/server.js",
+    "dev": "dotenvx run --strict -f .env.production -- node --watch ./src/server.js",
     "//prebuild": "npm run lint && npm run format",
     "start": "dotenvx run --strict -f .env.production -- node ./src/server.js",
     "dev:docker": "docker compose --env-file .env.keys -f docker-compose.dev.yaml up --build --watch --force-recreate",

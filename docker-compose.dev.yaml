@@ -10,7 +10,6 @@ services:
     ports:
       - 3000:3000
     environment:
-      HOST: http://localhost:3000
       DOTENV_PRIVATE_KEY_PRODUCTION: ${DOTENV_PRIVATE_KEY_PRODUCTION}
       NODE_ENV: development
     develop:

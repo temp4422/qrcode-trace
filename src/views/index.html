@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -25,15 +25,15 @@
       }
       .output-url {
         display: none;
-        height: 1rem;
         max-width: 768px;
+        height: 1rem;
       }
       .loader {
         display: none;
-        width: fit-content;
-        font-family: monospace;
         clip-path: inset(0 3ch 0 0);
         animation: loading-progress 1s steps(4) infinite;
+        width: fit-content;
+        font-family: monospace;
       }
       .loader:before {
         content: 'Loading...';
@@ -85,7 +85,9 @@
         getQrcodeButton.disabled = true
 
         try {
-          const response = await fetch(`/generate?url=${encodeURIComponent(input.value)}`)
+          const response = await fetch(`/generate?url=${encodeURIComponent(input.value)}`, {
+            method: 'POST',
+          })
           if (!response.ok) {
             const message = await response.text()
             outputUrl.textContent = message || 'Failed to generate QR code'
